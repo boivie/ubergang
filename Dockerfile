@@ -11,7 +11,7 @@ COPY web/ ./
 RUN npm run build
 
 # --- Stage 2: Backend Build ---
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS builder
 ARG TARGETOS TARGETARCH
 ARG BUILD_VERSION=latest
 
@@ -30,7 +30,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -ldflags="-w -s -X main.version=${BUILD_VERSION}" -o /ubergang .
 
 # --- Stage 3: Final Image ---
-FROM alpine:3.24 AS final
+FROM alpine:3.25 AS final
 
 LABEL maintainer="boivie"
 
