@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.97.0] - 2026-12-17
+
 The first release made by the release workflow. Earlier versions, up to 0.96,
 were only published as container images on Docker Hub, built by hand.
 
@@ -55,4 +57,5 @@ were only published as container images on Docker Hub, built by hand.
 - Passwordless sign-in challenges are stored instead of signed.
 - MQTT client passwords are only shown to admins.
 
-[Unreleased]: https://github.com/boivie/ubergang/commits/main
+[Unreleased]: https://github.com/boivie/ubergang/compare/v0.97.0...HEAD
+[0.97.0]: https://github.com/boivie/ubergang/commits/v0.97.0
