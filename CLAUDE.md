@@ -13,9 +13,14 @@ users and backend services, enforcing authentication and authorization policies.
 
 ### Backend
 
-- **`cmd/ugctl/`** - Command-line client for the public API (`/api/v1`),
-  documented in `docs/cli.md` and released with GoReleaser
-  (`.goreleaser.yaml`, `.github/workflows/release.yml`)
+- **`server.go`** - The `ubergang` binary's `main` and its server commands
+  (`serve`, `configure`, `account create`), which embeds `web/dist`. One
+  binary is both the server and the client; released with GoReleaser
+  (`.goreleaser.yaml`) and as a container image by
+  `.github/workflows/release.yml`
+- **`internal/cli/`** - The command line (cobra): the root command and the
+  client commands for the public API (`/api/v1`), documented in `docs/cli.md`
+- **`internal/version/`** - The version, stamped by the release builds
 - **`server/`** - Main server implementation and business logic
   - **`api/`** - API type definitions and interfaces
   - **`auth/`** - Authentication services (WebAuthn, SSH keys)
@@ -44,7 +49,6 @@ users and backend services, enforcing authentication and authorization policies.
 ### Tools & Build
 
 - **`protos/`** - Protocol Buffer definitions for data models
-- **`tools/ugcert/`** - CLI tool for SSH certificate management
 - **`Dockerfile`** - Multi-stage Docker build configuration
 
 ## Technology Stack
@@ -78,16 +82,14 @@ users and backend services, enforcing authentication and authorization policies.
 ### Backend (Go)
 
 ```bash
-# Build the application
+# Build the application (needs the frontend build, see below)
 go build -o ubergang .
+./ubergang serve --local-dev --verbose
 
 # Run tests
 go test ./...
 
-# Build the CLI (doesn't need the frontend build)
-go build -o ugctl ./cmd/ugctl
-
-# Build the CLI release archives locally, without publishing
+# Build the release archives locally, without publishing
 goreleaser release --snapshot --clean
 ```
 

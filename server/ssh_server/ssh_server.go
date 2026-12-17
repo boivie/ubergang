@@ -138,7 +138,7 @@ func (s *SSHServer) DirectTCPIPHandler(srv *ssh.Server, conn *gossh.ServerConn, 
 	s.log.Infof("DirectTCPIPHandler: %s:%d -> %s:%d", portMapping.OriginAddr, portMapping.OriginPort, portMapping.DestAddr, portMapping.DestPort)
 
 	if !ctx.Value(ContextKey).(*ugCtx).SshKeyValid {
-		_ = newChan.Reject(gossh.ConnectionFailed, "key is expired - run ugcert to renew")
+		_ = newChan.Reject(gossh.ConnectionFailed, "key is unconfirmed or has expired")
 		return
 	}
 
@@ -184,7 +184,7 @@ func (s *SSHServer) handleTunnel(ss ssh.Session) {
 	}
 	ctx := ss.Context().Value(ContextKey).(*ugCtx)
 	if !ctx.SshKeyValid {
-		bindInfo.Error = "You will need to run \"ugcert\" to revalidate your SSH key."
+		bindInfo.Error = "Your SSH key is unconfirmed or has expired."
 	} else {
 		bindInfo.BindAddr = ":1902"
 	}
@@ -226,7 +226,7 @@ func (s *SSHServer) authenticate(pubKey ssh.PublicKey, now time.Time) (*models.S
 		return nil, nil, err
 	}
 	if key.ExpiresAt == nil || !key.ExpiresAt.AsTime().After(now) {
-		return nil, nil, fmt.Errorf("key %s is unconfirmed or has expired - run ugcert to renew", key.Id)
+		return nil, nil, fmt.Errorf("key %s is unconfirmed or has expired", key.Id)
 	}
 	user, err := s.db.GetUserById(key.UserId)
 	if err != nil {
@@ -273,7 +273,7 @@ func (s *SSHServer) ServeSSH(keyPem []byte, port int) {
 			backends := ctx.addedBackends
 
 			if !ctx.SshKeyValid {
-				_, _ = io.WriteString(ss, "\nYou will need to run \"ugcert\" to revalidate your SSH key.\n\n")
+				_, _ = io.WriteString(ss, "\nYour SSH key is unconfirmed or has expired.\n\n")
 				_ = ss.Close()
 				return
 			} else if len(backends) == 0 {

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"fmt"
@@ -18,7 +18,7 @@ This needs an API key with the admin scope. The backup contains every secret
 on the server, such as TLS and SSH keys and user credentials, so keep it safe.
 The file is created with mode 0600, and it's only replaced once the download
 has completed.`,
-		Args: exactArgs(1),
+		Args: ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := a.newClient()
 			if err != nil {

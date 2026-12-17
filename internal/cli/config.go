@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bufio"
@@ -22,7 +22,7 @@ const (
 	envConfig = "UBERGANG_CONFIG"
 )
 
-// config is the config file, written by "ugctl login".
+// config is the config file, written by "ubergang login".
 type config struct {
 	URL    string `yaml:"url"`
 	APIKey string `yaml:"api_key"`
@@ -36,20 +36,20 @@ func (a *app) resolveConfigPath() (string, error) {
 		return p, nil
 	}
 	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
-		return filepath.Join(dir, "ubergang", "ugctl.yaml"), nil
+		return filepath.Join(dir, "ubergang", "config.yaml"), nil
 	}
 	if runtime.GOOS == "windows" {
 		dir, err := os.UserConfigDir()
 		if err != nil {
 			return "", err
 		}
-		return filepath.Join(dir, "ubergang", "ugctl.yaml"), nil
+		return filepath.Join(dir, "ubergang", "config.yaml"), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".config", "ubergang", "ugctl.yaml"), nil
+	return filepath.Join(home, ".config", "ubergang", "config.yaml"), nil
 }
 
 // readConfig reads the config file. A missing file is an empty config.
@@ -85,7 +85,7 @@ func (a *app) writeConfig(cfg *config) (string, error) {
 	}
 	// Write to a temporary file first, so that a failed write doesn't lose
 	// the existing config, and so that the key is never readable by others.
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".ugctl-*.yaml")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".config-*.yaml")
 	if err != nil {
 		return "", err
 	}
@@ -115,14 +115,14 @@ func (a *app) resolveURL(cfg *config) (string, error) {
 		raw = cfg.URL
 	}
 	if raw == "" {
-		return "", fmt.Errorf("no server URL: run \"ugctl login <url>\", or set %s and %s", envURL, envAPIKey)
+		return "", fmt.Errorf("no server URL: run \"ubergang login <url>\", or set %s and %s", envURL, envAPIKey)
 	}
 	return normalizeURL(raw)
 }
 
 // newClient returns a client for the configured server. The API key from the
 // config file is only used for the server it was saved for, so that pointing
-// ugctl at another server with --url never sends it there.
+// ubergang at another server with --url never sends it there.
 func (a *app) newClient() (*client, error) {
 	cfg, err := a.readConfig()
 	if err != nil {
@@ -139,7 +139,7 @@ func (a *app) newClient() (*client, error) {
 		}
 	}
 	if apiKey == "" {
-		return nil, fmt.Errorf("no API key for %s: run \"ugctl login %s\", or set %s", baseURL, baseURL, envAPIKey)
+		return nil, fmt.Errorf("no API key for %s: run \"ubergang login %s\", or set %s", baseURL, baseURL, envAPIKey)
 	}
 	return newClient(baseURL, apiKey), nil
 }
@@ -153,8 +153,8 @@ after checking that the key works.
 
 The API key is read from the terminal, or from stdin if it isn't a terminal:
 
-  ugctl login https://admin.example.com
-  ugctl login https://admin.example.com < key.txt
+  ubergang login https://admin.example.com
+  ubergang login https://admin.example.com < key.txt
 
 Alternatively, set the UBERGANG_URL and UBERGANG_API_KEY environment
 variables, which take precedence over the config file.`,
@@ -204,9 +204,9 @@ func newLogoutCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "logout",
 		Short: "Remove the saved server URL and API key",
-		Long: `Removes the config file written by "ugctl login". This doesn't revoke the
+		Long: `Removes the config file written by "ubergang login". This doesn't revoke the
 API key; delete it in the web UI to do that.`,
-		Args: exactArgs(0),
+		Args: ExactArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path, err := a.resolveConfigPath()
 			if err != nil {

@@ -2,7 +2,7 @@
 
 Ubergang has a small public API for automation, such as provisioning MQTT
 clients from a script. It's served on the admin host under `/api/v1/`. The
-[`ugctl`](cli.md) command-line client covers all of it.
+[command-line client](cli.md) covers all of it.
 
 ## Authentication
 
@@ -108,7 +108,7 @@ Changing a client's password or profile, or deleting it, disconnects it.
 
 The response has a `Content-Length`. If the backup fails after it has
 started, the body ends early, so check that the whole body was received;
-`curl` reports that as an error, and so does `ugctl backup`. Each backup is
+`curl` reports that as an error, and so does `ubergang backup`. Each backup is
 logged with the key and the client's IP address.
 
 ```sh

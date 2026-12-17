@@ -1,9 +1,10 @@
 # Releases Ubergang when a version tag, such as v1.2.0, is pushed: the CI
 # checks, then in parallel
 #
-# - ugctl for Linux, macOS and Windows, published by GoReleaser as a GitHub
-#   release whose notes are the version's section of CHANGELOG.md, and
-# - the server's multi-arch (amd64, arm64) container image, pushed to
+# - the ubergang binary (the server and its command-line client) for Linux,
+#   macOS and Windows, published by GoReleaser as a GitHub release whose notes
+#   are the version's section of CHANGELOG.md, and
+# - the multi-arch (amd64, arm64) container image, pushed to
 #   ghcr.io/boivie/ubergang.
 #
 # Both get signed build provenance attestations. See CONTRIBUTING.md#releasing.
@@ -80,8 +81,8 @@ jobs:
           path: release-notes.md
           retention-days: 7
 
-  ugctl:
-    name: ugctl and GitHub release
+  binaries:
+    name: Binaries and GitHub release
     needs: [ci, notes]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -100,6 +101,12 @@ jobs:
         with:
           go-version: "1.27.5"
           cache: true
+      # GoReleaser builds the web app the binary embeds.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
       # Outside the checkout, which GoReleaser wants clean.
       - uses: actions/download-artifact@v8
         with:

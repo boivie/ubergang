@@ -1,6 +1,7 @@
-package main
+package cli
 
 import (
+	"boivie/ubergang/internal/version"
 	"boivie/ubergang/server/api"
 	"bytes"
 	"context"
@@ -108,7 +109,7 @@ func (c *client) send(ctx context.Context, method, path string, body any, accept
 	}
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	req.Header.Set("Accept", accept)
-	req.Header.Set("User-Agent", "ugctl/"+version)
+	req.Header.Set("User-Agent", "ubergang/"+version.Version)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

@@ -3,7 +3,7 @@ set -e
 
 echo "Starting Ubergang server..."
 # Start the app in background with flags matching Playwright config (port 10443)
-ubergang --test-mode --db=test.db --verbose --https=10443 --http=10080 2>&1 &
+ubergang serve --test-mode --db=test.db --verbose --https=10443 --http=10080 2>&1 &
 PID=$!
 
 echo "Waiting for server to be ready on port 10443..."

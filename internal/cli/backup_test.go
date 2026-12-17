@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"boivie/ubergang/server/db"
@@ -63,7 +63,7 @@ func TestBackupRequiresAdminScope(t *testing.T) {
 	if err := os.WriteFile(file, []byte("earlier backup"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if res := ugctl(t, "", "backup", file); res.code != exitUnauthorized {
+	if res := ug(t, "", "backup", file); res.code != exitUnauthorized {
 		t.Errorf("Expected exit %d, got %d: %s", exitUnauthorized, res.code, res.stderr)
 	}
 	if data, _ := os.ReadFile(file); string(data) != "earlier backup" {

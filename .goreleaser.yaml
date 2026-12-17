@@ -1,6 +1,6 @@
-# Builds and releases ugctl, the command-line client. Releases are made by
-# .github/workflows/release.yml when a "v*" tag is pushed, which also
-# publishes the server's container image; see
+# Builds and releases the ubergang binary: the server and its command-line
+# client. Releases are made by .github/workflows/release.yml when a "v*" tag
+# is pushed, which also publishes the container image; see
 # CONTRIBUTING.md#releasing.
 #
 # Try it locally with: goreleaser release --snapshot --clean
@@ -8,10 +8,16 @@ version: 2
 
 project_name: ubergang
 
+before:
+  hooks:
+    # The binary embeds the web app.
+    - npm ci --prefix web
+    - npm run build --prefix web
+
 builds:
-  - id: ugctl
-    main: ./cmd/ugctl
-    binary: ugctl
+  - id: ubergang
+    main: .
+    binary: ubergang
     env:
       - CGO_ENABLED=0
     goos:
@@ -25,17 +31,17 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-      - -X main.version={{ .Version }}
-      - -X main.commit={{ .FullCommit }}
-      - -X main.date={{ .CommitDate }}
+      - -X boivie/ubergang/internal/version.Version={{ .Version }}
+      - -X boivie/ubergang/internal/version.gitCommit={{ .FullCommit }}
+      - -X boivie/ubergang/internal/version.buildDate={{ .CommitDate }}
     # Reproducible builds: the same commit gives the same binaries.
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
-  - id: ugctl
+  - id: ubergang
     ids:
-      - ugctl
-    name_template: "ugctl_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+      - ubergang
+    name_template: "ubergang_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats:
       - tar.gz
     format_overrides:
@@ -44,7 +50,9 @@ archives:
           - zip
     files:
       - LICENSE
-      - docs/cli.md
+      - README.md
+      - CHANGELOG.md
+      - docs/*.md
 
 checksum:
   name_template: checksums.txt

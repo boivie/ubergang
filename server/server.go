@@ -42,20 +42,40 @@ import (
 	"github.com/gorilla/mux"
 )
 
-var flgSshPort = flag.Int("ssh", 0, "Port for SSH server (disabled if 0)")
-var flgHttpsPort = flag.Int("https", 10443, "Port for HTTPS server")
-var flgHttpPort = flag.Int("http", 10080, "Port for HTTP server")
-var flgProxyTestPort = flag.Int("proxy-test", 0, "Port for proxy test")
-var flgMetricsPort = flag.Int("metrics", 9090, "Port for metrics server")
-var flgMqttPort = flag.Int("mqtt", 1883, "Port for MQTT proxy server")
-var flgMqttTlsPort = flag.Int("mqtt-tls", 8883, "Port for MQTT TLS proxy server")
-var flgMqttServer = flag.String("mqtt-server", "", "MQTT server")
-var flgMqttUsername = flag.String("mqtt-username", "", "Username for connecting to the MQTT server (needs --mqtt-password-file)")
-var flgMqttPasswordFile = flag.String("mqtt-password-file", "", "File holding the password for connecting to the MQTT server")
-var flgLocalDev = flag.Bool("local-dev", false, "Local development")
-var flgVerbose = flag.Bool("verbose", false, "Verbose logs")
-var flgTrustProxyHeaders = flag.Bool("trust-proxy-headers", false,
-	"Trust client IP headers (CF-Connecting-IP, X-Forwarded-For, ...) set by an upstream reverse proxy")
+// Options are the server's command-line options.
+type Options struct {
+	SshPort           int
+	HttpsPort         int
+	HttpPort          int
+	ProxyTestPort     int
+	MetricsPort       int
+	MqttPort          int
+	MqttTlsPort       int
+	MqttServer        string
+	MqttUsername      string
+	MqttPasswordFile  string
+	LocalDev          bool
+	Verbose           bool
+	TrustProxyHeaders bool
+}
+
+// AddFlags adds a flag for each option to `flags`, with its default.
+func (o *Options) AddFlags(flags *flag.FlagSet) {
+	flags.IntVar(&o.SshPort, "ssh", 0, "Port for SSH server (disabled if 0)")
+	flags.IntVar(&o.HttpsPort, "https", 10443, "Port for HTTPS server")
+	flags.IntVar(&o.HttpPort, "http", 10080, "Port for HTTP server")
+	flags.IntVar(&o.ProxyTestPort, "proxy-test", 0, "Port for proxy test")
+	flags.IntVar(&o.MetricsPort, "metrics", 9090, "Port for metrics server")
+	flags.IntVar(&o.MqttPort, "mqtt", 1883, "Port for MQTT proxy server")
+	flags.IntVar(&o.MqttTlsPort, "mqtt-tls", 8883, "Port for MQTT TLS proxy server")
+	flags.StringVar(&o.MqttServer, "mqtt-server", "", "MQTT server")
+	flags.StringVar(&o.MqttUsername, "mqtt-username", "", "Username for connecting to the MQTT server (needs --mqtt-password-file)")
+	flags.StringVar(&o.MqttPasswordFile, "mqtt-password-file", "", "File holding the password for connecting to the MQTT server")
+	flags.BoolVar(&o.LocalDev, "local-dev", false, "Local development")
+	flags.BoolVar(&o.Verbose, "verbose", false, "Verbose logs")
+	flags.BoolVar(&o.TrustProxyHeaders, "trust-proxy-headers", false,
+		"Trust client IP headers (CF-Connecting-IP, X-Forwarded-For, ...) set by an upstream reverse proxy")
+}
 
 var (
 	httpRequestsTotalMetric = promauto.NewCounterVec(prometheus.CounterOpts{
@@ -75,6 +95,7 @@ var (
 )
 
 type Server struct {
+	opts           Options
 	config         *models.Configuration
 	db             *db.DB
 	tlsManager     tls.TlsManager
@@ -91,7 +112,7 @@ type Server struct {
 	mqttPublisher  mqtt.MQTTPublisher
 }
 
-func NewServer(db *db.DB, assets *embed.FS) *Server {
+func NewServer(db *db.DB, assets *embed.FS, opts Options) *Server {
 	log := uglog.NewLogger(uglog.Fields{})
 	log.Debug("Debug logging enabled")
 
@@ -99,7 +120,7 @@ func NewServer(db *db.DB, assets *embed.FS) *Server {
 	if err != nil {
 		config = &models.Configuration{}
 	}
-	if *flgVerbose {
+	if opts.Verbose {
 		uglog.SetLogLevel(logrus.DebugLevel)
 	}
 
@@ -177,21 +198,22 @@ func NewServer(db *db.DB, assets *embed.FS) *Server {
 	session := session.NewSessionStore(log, db)
 	auth := auth.New(log, db)
 	updateAccessed := make(chan *models.Session)
-	brokerCreds, err := mqtt.LoadBrokerCredentials(*flgMqttUsername, *flgMqttPasswordFile)
+	brokerCreds, err := mqtt.LoadBrokerCredentials(opts.MqttUsername, opts.MqttPasswordFile)
 	if err != nil {
 		log.Fatalf("Invalid MQTT broker credentials: %v", err)
 	}
-	mqttProxy := mqtt.New(log, config, db, tlsManager, *flgMqttServer, brokerCreds)
+	mqttProxy := mqtt.New(log, config, db, tlsManager, opts.MqttServer, brokerCreds)
 
 	// Create MQTT publisher if broker is configured
 	var mqttPublisher mqtt.MQTTPublisher = nil
-	if *flgMqttServer != "" {
-		mqttPublisher = mqtt.NewPublisher(log, *flgMqttServer, brokerCreds)
-		log.Infof("Created MQTT publisher for broker %s (authenticated: %v)", *flgMqttServer, brokerCreds.Username != "")
+	if opts.MqttServer != "" {
+		mqttPublisher = mqtt.NewPublisher(log, opts.MqttServer, brokerCreds)
+		log.Infof("Created MQTT publisher for broker %s (authenticated: %v)", opts.MqttServer, brokerCreds.Username != "")
 	}
 
 	s := &Server{
 		config:         config,
+		opts:           opts,
 		db:             db,
 		tlsManager:     tlsManager,
 		assets:         assets,
@@ -200,7 +222,7 @@ func NewServer(db *db.DB, assets *embed.FS) *Server {
 		backendManager: backends,
 		session:        session,
 		auth:           auth,
-		api:            rest.New(config, db, log, session, auth, mqttProxy, *flgTrustProxyHeaders),
+		api:            rest.New(config, db, log, session, auth, mqttProxy, opts.TrustProxyHeaders),
 		proxy:          proxy.New(config, log, session, updateAccessed, backends, mqttPublisher),
 		sshServer:      ssh_server.New(log, config, db, backends),
 		mqttProxy:      mqttProxy,
@@ -247,7 +269,7 @@ func (s *Server) Serve() error {
 		}
 	}()
 
-	if *flgSshPort != 0 {
+	if s.opts.SshPort != 0 {
 		sshKeyPem, err := s.db.GetSshServerKey()
 		if err != nil {
 			fmt.Println("Generating new SSH key")
@@ -260,15 +282,15 @@ func (s *Server) Serve() error {
 				log.Fatalf("Unable to save SSH key: %v", err)
 			}
 		}
-		go s.sshServer.ServeSSH(sshKeyPem, *flgSshPort)
+		go s.sshServer.ServeSSH(sshKeyPem, s.opts.SshPort)
 	}
 	go s.ServeMetrics()
 	go s.httpsServer()
 
-	if *flgMqttServer != "" {
-		s.mqttProxy.Start(*flgMqttPort, *flgMqttTlsPort)
+	if s.opts.MqttServer != "" {
+		s.mqttProxy.Start(s.opts.MqttPort, s.opts.MqttTlsPort)
 	}
-	if *flgProxyTestPort != 0 {
+	if s.opts.ProxyTestPort != 0 {
 		go s.proxyTestServer()
 	}
 	s.httpServer()
@@ -283,7 +305,7 @@ func (s *Server) ServeMetrics() {
 	r := mux.NewRouter().StrictSlash(true)
 	r.Handle("/metrics", promhttp.Handler())
 	metricSrv := makeServerFromMux(logger, r)
-	metricSrv.Addr = fmt.Sprintf(":%d", *flgMetricsPort)
+	metricSrv.Addr = fmt.Sprintf(":%d", s.opts.MetricsPort)
 
 	fmt.Printf("Starting Metrics server on %s\n", metricSrv.Addr)
 	err := metricSrv.ListenAndServe()
@@ -311,12 +333,12 @@ func (s *Server) httpServer() {
 	logger := log.New(os.Stdout, "", log.LstdFlags)
 	r := mux.NewRouter()
 	r.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		newURI := "https://" + httpsRedirectTarget(r.Host, *flgHttpsPort) + r.URL.String()
+		newURI := "https://" + httpsRedirectTarget(r.Host, s.opts.HttpsPort) + r.URL.String()
 		http.Redirect(w, r, newURI, http.StatusFound)
 	})
 	httpSrv := makeServerFromMux(logger, r)
 	httpSrv.Handler = s.tlsManager.HTTPHandler(httpSrv.Handler)
-	httpSrv.Addr = fmt.Sprintf(":%d", *flgHttpPort)
+	httpSrv.Addr = fmt.Sprintf(":%d", s.opts.HttpPort)
 	fmt.Printf("Starting HTTP server on %s\n", httpSrv.Addr)
 	err := httpSrv.ListenAndServe()
 	if err != nil {
@@ -333,7 +355,7 @@ func (s *Server) proxyTestServer() {
 	httpSrv := makeServerFromMux(logger, r)
 
 	httpSrv.Handler = s.tlsManager.HTTPHandler(httpSrv.Handler)
-	httpSrv.Addr = fmt.Sprintf(":%d", *flgProxyTestPort)
+	httpSrv.Addr = fmt.Sprintf(":%d", s.opts.ProxyTestPort)
 	fmt.Printf("Starting proxy test server on %s\n", httpSrv.Addr)
 	err := httpSrv.ListenAndServe()
 	if err != nil {
@@ -414,7 +436,7 @@ func (s *Server) httpsServer() {
 		s.api.RegisterBootstrapEndpoints(r)
 
 		// Serve bootstrap frontend
-		if *flgLocalDev {
+		if s.opts.LocalDev {
 			r.PathPrefix("/").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				s.proxy.ProxyRequest(w, r, &localFrontend{}, nil, nil)
 			})
@@ -427,7 +449,7 @@ func (s *Server) httpsServer() {
 		s.api.RegisterEndpoints(r)
 		r.Host(s.config.AdminFqdn).Path("/authorize").HandlerFunc(s.proxy.HandleAuthorize)
 
-		if *flgLocalDev {
+		if s.opts.LocalDev {
 			r.Host(s.config.AdminFqdn).HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				s.proxy.ProxyRequest(w, r, &localFrontend{}, nil, nil)
 			})
@@ -438,7 +460,7 @@ func (s *Server) httpsServer() {
 	}
 
 	httpsSrv := makeServerFromMux(logger, r)
-	httpsSrv.Addr = fmt.Sprintf(":%d", *flgHttpsPort)
+	httpsSrv.Addr = fmt.Sprintf(":%d", s.opts.HttpsPort)
 	httpsSrv.TLSConfig = s.tlsManager.TLSConfig()
 	fmt.Printf("Starting HTTPS server on %s\n", httpsSrv.Addr)
 	err := httpsSrv.ListenAndServeTLS("", "")

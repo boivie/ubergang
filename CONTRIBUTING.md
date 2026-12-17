@@ -76,7 +76,7 @@ This starts the Vite dev server with hot-reload on <http://localhost:5173>
 #### Terminal 2: Backend Server
 
 ```bash
-go run server.go --local-dev --verbose
+go run . serve --local-dev --verbose
 ```
 
 The `--local-dev` flag configures the backend to work with the Vite dev server.
@@ -111,7 +111,7 @@ npm run lint
 In one terminal:
 
 ```bash
-go run server.go --test-mode --local-dev --db=test.db --verbose
+go run . serve --test-mode --local-dev --db=test.db --verbose
 ```
 
 In another terminal:
@@ -126,8 +126,9 @@ npm test
 
 ```txt
 ubergang/
-├── cmd/ugctl/        # Command-line client for the public API
-├── server/           # Go backend
+├── server.go        # main, and the server commands
+├── internal/cli/    # Command line, and the client for the public API
+├── server/          # Go backend
 │   ├── api/         # API interfaces
 │   ├── auth/        # Authentication (WebAuthn, SSH)
 │   ├── backends/    # Backend service management
@@ -139,8 +140,7 @@ ubergang/
 │   ├── ssh_server/  # SSH gateway implementation
 │   └── wa/          # WebAuthn integration
 ├── web/             # React frontend (Vite + TypeScript)
-├── protos/          # Protocol Buffer definitions
-└── tools/           # Additional CLI tools
+└── protos/          # Protocol Buffer definitions
 ```
 
 ### General Guidelines
@@ -221,11 +221,11 @@ To release, say version 1.2.0:
 
 The tag runs `.github/workflows/release.yml`. It runs the CI checks, then:
 
-- builds `ugctl` for Linux, macOS and Windows with
-  [GoReleaser](https://goreleaser.com) and publishes the archives and a
-  checksum file as a GitHub release, whose notes are the version's section of
-  `CHANGELOG.md`, and
-- builds the server's container image for `amd64` and `arm64` and pushes it to
+- builds the `ubergang` binary, the server and its command-line client, for
+  Linux, macOS and Windows with [GoReleaser](https://goreleaser.com) and
+  publishes the archives and a checksum file as a GitHub release, whose notes
+  are the version's section of `CHANGELOG.md`, and
+- builds the container image for `amd64` and `arm64` and pushes it to
   `ghcr.io/boivie/ubergang`, tagged `1.2.0`, `1.2`, `1` and `latest`.
 
 Both get signed build provenance attestations. The release fails, before
@@ -238,9 +238,9 @@ a changelog section the notes are generated from the merged pull requests.
 
 To test the workflow without publishing, run it by hand from the Actions tab
 (Release → Run workflow) with a version: it checks and builds everything but
-creates no release and pushes nothing. CI also builds the `ugctl` archives for
-every pull request and uploads them as the `ugctl-snapshot` artifact. To build
-them locally:
+creates no release and pushes nothing. CI also builds the archives for every
+pull request and uploads them as the `release-snapshot` artifact. To build them
+locally:
 
 ```bash
 goreleaser release --snapshot --clean

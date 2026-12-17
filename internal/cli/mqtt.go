@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"boivie/ubergang/server/api"
@@ -12,7 +12,7 @@ import (
 )
 
 func newMqttCmd(a *app) *cobra.Command {
-	return groupCmd(&cobra.Command{
+	return GroupCmd(&cobra.Command{
 		Use:   "mqtt",
 		Short: "Manage MQTT profiles and clients",
 	},
@@ -22,7 +22,7 @@ func newMqttCmd(a *app) *cobra.Command {
 }
 
 func newMqttProfilesCmd(a *app) *cobra.Command {
-	return groupCmd(&cobra.Command{
+	return GroupCmd(&cobra.Command{
 		Use:     "profiles",
 		Aliases: []string{"profile"},
 		Short:   "Manage MQTT profiles, which set the topics that clients may use",
@@ -45,7 +45,7 @@ func newMqttProfilesListCmd(a *app) *cobra.Command {
 		Use:     "list",
 		Aliases: []string{"ls"},
 		Short:   "List MQTT profiles",
-		Args:    exactArgs(0),
+		Args:    ExactArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := a.newClient()
 			if err != nil {
@@ -95,7 +95,7 @@ func newMqttProfilesCreateCmd(a *app) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "create <id>",
 		Short:   "Create an MQTT profile",
-		Example: `  ugctl mqtt profiles create sensors --publish 'sensors/$ID/#' --subscribe 'commands/$ID'`,
+		Example: `  ubergang mqtt profiles create sensors --publish 'sensors/$ID/#' --subscribe 'commands/$ID'`,
 		Args:    idArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := a.newClient()
@@ -129,8 +129,8 @@ topics that aren't given are left unchanged.
 
 Clients that use the profile are disconnected, so that they reconnect with the
 new permissions.`,
-		Example: `  ugctl mqtt profiles update sensors --publish 'sensors/$ID/#' --publish 'rooms/$room/#'
-  ugctl mqtt profiles update sensors --clear-subscribe`,
+		Example: `  ubergang mqtt profiles update sensors --publish 'sensors/$ID/#' --publish 'rooms/$room/#'
+  ubergang mqtt profiles update sensors --clear-subscribe`,
 		Args: idArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req := api.PublicUpdateMqttProfileRequest{}
@@ -203,7 +203,7 @@ func newMqttProfilesDeleteCmd(a *app) *cobra.Command {
 // idArg checks that a command is given a single resource ID. IDs are used in
 // URLs, so they can't be empty or contain '/'.
 func idArg(cmd *cobra.Command, args []string) error {
-	if err := exactArgs(1)(cmd, args); err != nil {
+	if err := ExactArgs(1)(cmd, args); err != nil {
 		return err
 	}
 	if args[0] == "" || strings.Contains(args[0], "/") {
@@ -224,7 +224,7 @@ func (a *app) printMqttProfile(p *api.PublicMqttProfile) error {
 }
 
 func newMqttClientsCmd(a *app) *cobra.Command {
-	return groupCmd(&cobra.Command{
+	return GroupCmd(&cobra.Command{
 		Use:     "clients",
 		Aliases: []string{"client"},
 		Short:   "Manage MQTT clients, such as devices, and their passwords",
@@ -244,7 +244,7 @@ func newMqttClientsListCmd(a *app) *cobra.Command {
 		Short:   "List MQTT clients",
 		Long: `Lists MQTT clients. Passwords are left out of the table, but are included
 in JSON output for API keys with the write scope.`,
-		Args: exactArgs(0),
+		Args: ExactArgs(0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := a.newClient()
 			if err != nil {
@@ -364,8 +364,8 @@ func newMqttClientsCreateCmd(a *app) *cobra.Command {
 		Short: "Create an MQTT client",
 		Long: `Creates an MQTT client. It needs a profile and a password, given with
 --password-stdin, --generate-password or --password.`,
-		Example: `  ugctl mqtt clients create dev-1 --profile sensors --generate-password --value room=kitchen
-  openssl rand -hex 16 | ugctl mqtt clients create dev-1 --profile sensors --password-stdin`,
+		Example: `  ubergang mqtt clients create dev-1 --profile sensors --generate-password --value room=kitchen
+  openssl rand -hex 16 | ubergang mqtt clients create dev-1 --profile sensors --password-stdin`,
 		Args: idArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if profile == "" {
@@ -416,8 +416,8 @@ func newMqttClientsUpdateCmd(a *app) *cobra.Command {
 --value replaces all of the client's values.
 
 Changing the profile or password disconnects the client.`,
-		Example: `  ugctl mqtt clients update dev-1 --generate-password
-  ugctl mqtt clients update dev-1 --profile actuators --value room=hall`,
+		Example: `  ubergang mqtt clients update dev-1 --generate-password
+  ubergang mqtt clients update dev-1 --profile actuators --value room=hall`,
 		Args: idArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req := api.PublicUpdateMqttClientRequest{}

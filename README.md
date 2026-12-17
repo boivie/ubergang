@@ -29,8 +29,8 @@ with an embedded database and zero external dependencies.
 - **Web UI**: Modern React frontend for configuration and management.
 - **Public API**: Provision MQTT profiles and clients with scoped API keys. See
   [docs/public-api.md](docs/public-api.md).
-- **Command-line client**: `ugctl` uses the public API from scripts, agents and
-  the terminal. See [docs/cli.md](docs/cli.md).
+- **Command-line client**: the same `ubergang` binary uses the public API from
+  scripts, agents and the terminal. See [docs/cli.md](docs/cli.md).
 - **Kiosk Sign-in**: Sign in devices without a keyboard, such as a wall-mounted
   tablet, by approving a code from your phone. Opt-in per backend, and the
   device can only access that backend.
@@ -52,6 +52,12 @@ Each release is tagged with its full version (`1.2.3`), its minor version
 (`1.2`) and, from 1.0, its major version (`1`); `latest` is the newest final
 release. Pin a version in production and see [CHANGELOG.md](CHANGELOG.md)
 before upgrading.
+
+#### From a Release
+
+Each [release](https://github.com/boivie/ubergang/releases) has the `ubergang`
+binary for Linux, macOS and Windows, on `amd64` and `arm64`. See
+[docs/cli.md](docs/cli.md#installation).
 
 #### From Source
 
@@ -80,13 +86,21 @@ domain.
 
 ```bash
 # Configure the server (interactive)
-./ubergang --configure
+./ubergang configure
 
 # Create a new administrator account (outputs a signin URL)
-./ubergang --account
+./ubergang account create
 
 # Start the server
-./ubergang
+./ubergang serve
+```
+
+In the container image, `serve` is the entrypoint. To run another command,
+replace it:
+
+```bash
+docker run --rm -it -v ubergang:/data --entrypoint /ubergang \
+  ghcr.io/boivie/ubergang:latest account create --db /data/ubergang.db
 ```
 
 ## Contributing

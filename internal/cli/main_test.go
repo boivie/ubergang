@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"boivie/ubergang/server/api"
@@ -44,14 +44,14 @@ func newTestServer(t *testing.T) *testServer {
 // isolate keeps tests from using the user's config and environment, and
 // returns the path of the config file.
 func isolate(t *testing.T) string {
-	path := filepath.Join(t.TempDir(), "ugctl.yaml")
+	path := filepath.Join(t.TempDir(), "config.yaml")
 	t.Setenv(envConfig, path)
 	t.Setenv(envURL, "")
 	t.Setenv(envAPIKey, "")
 	return path
 }
 
-// useServer isolates the test and points ugctl at `srv` with `key`.
+// useServer isolates the test and points ubergang at `srv` with `key`.
 func useServer(t *testing.T, srv *testServer, key string) {
 	isolate(t)
 	t.Setenv(envURL, srv.url)
@@ -64,29 +64,29 @@ type result struct {
 	stderr string
 }
 
-func ugctl(t *testing.T, stdin string, args ...string) result {
+func ug(t *testing.T, stdin string, args ...string) result {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := run(context.Background(), args, strings.NewReader(stdin), &stdout, &stderr)
+	code := Run(context.Background(), args, strings.NewReader(stdin), &stdout, &stderr)
 	return result{code, stdout.String(), stderr.String()}
 }
 
-// mustRun runs ugctl and fails the test unless it succeeds.
+// mustRun runs ubergang and fails the test unless it succeeds.
 func mustRun(t *testing.T, stdin string, args ...string) string {
 	t.Helper()
-	res := ugctl(t, stdin, args...)
+	res := ug(t, stdin, args...)
 	if res.code != exitOK {
-		t.Fatalf("ugctl %v: exit %d, stderr: %s", args, res.code, res.stderr)
+		t.Fatalf("ubergang %v: exit %d, stderr: %s", args, res.code, res.stderr)
 	}
 	return res.stdout
 }
 
-// expectExit runs ugctl and fails the test unless it exits with `code`.
+// expectExit runs ubergang and fails the test unless it exits with `code`.
 func expectExit(t *testing.T, code int, args ...string) result {
 	t.Helper()
-	res := ugctl(t, "", args...)
+	res := ug(t, "", args...)
 	if res.code != code {
-		t.Fatalf("ugctl %v: expected exit %d, got %d, stdout: %s, stderr: %s",
+		t.Fatalf("ubergang %v: expected exit %d, got %d, stdout: %s, stderr: %s",
 			args, code, res.code, res.stdout, res.stderr)
 	}
 	return res
@@ -268,7 +268,7 @@ func TestUsageErrors(t *testing.T) {
 	} {
 		res := expectExit(t, exitUsage, args...)
 		if !strings.HasPrefix(res.stderr, "Error: ") {
-			t.Errorf("ugctl %v: unexpected stderr: %s", args, res.stderr)
+			t.Errorf("ubergang %v: unexpected stderr: %s", args, res.stderr)
 		}
 	}
 	res := expectExit(t, exitUsage, "mqtt", "clients", "get", "-o", "json")
@@ -280,7 +280,7 @@ func TestUsageErrors(t *testing.T) {
 func TestNotConfigured(t *testing.T) {
 	isolate(t)
 	res := expectExit(t, exitError, "mqtt", "profiles", "list")
-	if !strings.Contains(res.stderr, "ugctl login") || !strings.Contains(res.stderr, envURL) {
+	if !strings.Contains(res.stderr, "ubergang login") || !strings.Contains(res.stderr, envURL) {
 		t.Errorf("Unexpected error: %s", res.stderr)
 	}
 
@@ -299,7 +299,7 @@ func TestLoginAndLogout(t *testing.T) {
 	if !strings.Contains(res.stderr, "no API key given") {
 		t.Errorf("Unexpected error: %s", res.stderr)
 	}
-	if res := ugctl(t, "ug_bogus\n", "login", srv.url); res.code != exitUnauthorized {
+	if res := ug(t, "ug_bogus\n", "login", srv.url); res.code != exitUnauthorized {
 		t.Errorf("Expected exit %d for an invalid key, got %d: %s", exitUnauthorized, res.code, res.stderr)
 	}
 	if _, err := os.Stat(configPath); err == nil {
@@ -420,7 +420,7 @@ func TestNormalizeURL(t *testing.T) {
 func TestVersion(t *testing.T) {
 	isolate(t)
 	out := mustRun(t, "", "version")
-	if !strings.HasPrefix(out, "ugctl dev") {
+	if !strings.HasPrefix(out, "ubergang dev") {
 		t.Errorf("Unexpected output: %s", out)
 	}
 	v := decode[map[string]string](t, mustRun(t, "", "version", "-o", "json"))

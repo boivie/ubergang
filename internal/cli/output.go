@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"boivie/ubergang/server/api"
@@ -52,7 +52,7 @@ func (a *app) printError(err error) {
 	}
 	_, _ = fmt.Fprintln(a.stderr, "Error: "+message)
 	if usageErr != nil {
-		_, _ = fmt.Fprintln(a.stderr, "Run 'ugctl --help' for usage.")
+		_, _ = fmt.Fprintln(a.stderr, "Run 'ubergang --help' for usage.")
 	}
 }
 

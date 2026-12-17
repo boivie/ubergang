@@ -65,7 +65,7 @@ npm run dev  # Should start on localhost:5173
 Your Go server should be running with this command line:
 
 ```sh
-go run server.go --test-mode --local-dev --db=test.db --ssh=11022 \
+go run . serve --test-mode --local-dev --db=test.db --ssh=11022 \
    --https=11433 --http=11080 --metrics=19090 --verbose
 ```
 

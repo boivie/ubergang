@@ -27,7 +27,7 @@ COPY --from=nodebuilder /src/web/dist/ /src/web/dist/
 
 # 3. Build the binary
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -ldflags="-w -s -X main.version=${BUILD_VERSION}" -o /ubergang .
+    go build -trimpath -ldflags="-w -s -X boivie/ubergang/internal/version.Version=${BUILD_VERSION}" -o /ubergang .
 
 # --- Stage 3: Final Image ---
 FROM alpine:3.25 AS final
@@ -44,6 +44,7 @@ EXPOSE 8080 8443 1883
 # Copy the binary from the builder
 COPY --from=builder --chown=ubergang:ubergang /ubergang /ubergang
 
-# Use a clean entrypoint
-ENTRYPOINT ["/ubergang"]
+# "serve" is in the entrypoint, so that a command of only flags, such as a
+# compose file's, still runs the server.
+ENTRYPOINT ["/ubergang", "serve"]
 CMD ["--db", "/data/ubergang.db", "--https", "8443", "--http", "8080"]
