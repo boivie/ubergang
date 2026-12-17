@@ -10,8 +10,9 @@ on:
 
 concurrency:
   # Not github.workflow: when called, that is the caller's name, and the group
-  # would then be the release workflow's own and wait for it forever.
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # would then be the release workflow's own and wait for it forever. With the
+  # event, a release dry run on main doesn't cancel the CI of a push to it.
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions: read-all
