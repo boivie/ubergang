@@ -13,7 +13,7 @@ RUN npm run build
 # --- Stage 2: Backend Build ---
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS builder
 ARG TARGETOS TARGETARCH
-ARG BUILD_VERSION=latest
+ARG BUILD_VERSION=dev
 
 WORKDIR /src
 
@@ -33,6 +33,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 FROM alpine:3.25 AS final
 
 LABEL maintainer="boivie"
+LABEL org.opencontainers.image.source="https://github.com/boivie/ubergang"
 
 RUN addgroup -g 1000 -S ubergang && adduser -u 1000 -S ubergang -G ubergang
 USER ubergang

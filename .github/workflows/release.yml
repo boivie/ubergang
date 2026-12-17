@@ -1,22 +1,90 @@
-# Releases ugctl when a version tag, such as v1.2.0, is pushed. See
-# CONTRIBUTING.md#releasing.
+# Releases Ubergang when a version tag, such as v1.2.0, is pushed: the CI
+# checks, then in parallel
+#
+# - ugctl for Linux, macOS and Windows, published by GoReleaser as a GitHub
+#   release whose notes are the version's section of CHANGELOG.md, and
+# - the server's multi-arch (amd64, arm64) container image, pushed to
+#   ghcr.io/boivie/ubergang.
+#
+# Both get signed build provenance attestations. See CONTRIBUTING.md#releasing.
+#
+# Run by hand (workflow_dispatch) it is a dry run: it checks and builds
+# everything but creates no release and pushes nothing. That is how to test it.
 name: Release
 
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to dry-run, such as v1.2.0 or v1.2.0-rc.1"
+        required: true
+        default: v0.0.0-dryrun
 
-permissions: read-all
+permissions:
+  contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  # The container image to publish, without a tag. Pushed with the workflow's
+  # own token, so no secrets are needed.
+  IMAGE: ghcr.io/boivie/ubergang
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+  PUBLISH: ${{ github.event_name == 'push' }}
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  release:
-    name: Release ugctl
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    # ci.yml asks for read-all, and a called workflow gets no more than this.
+    permissions: read-all
+
+  notes:
+    name: Release notes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # The notes are the version's section of CHANGELOG.md ("## [1.2.0] -
+      # 2026-12-17"). A final release must have one; a prerelease (a tag with
+      # a hyphen, such as v1.2.0-rc.1) without one gets notes generated from
+      # the merged pull requests instead.
+      - name: Extract the version's changelog section
+        run: |
+          awk -v h="## [${VERSION#v}]" '
+            /^## \[/ { p = index($0, h) == 1; next }
+            /^\[[^]]*\]: / { p = 0 }
+            p' CHANGELOG.md >release-notes.md
+          if [[ -z "$(tr -d '[:space:]' <release-notes.md)" ]]; then
+            if [[ "$VERSION" != *-* ]]; then
+              echo "::error file=CHANGELOG.md::No \"## [${VERSION#v}]\" section in CHANGELOG.md for $VERSION"
+              exit 1
+            fi
+            echo "No changelog section; GitHub will generate the notes." | tee -a "$GITHUB_STEP_SUMMARY"
+            : >release-notes.md
+          else
+            cat release-notes.md >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
+          retention-days: 7
+
+  ugctl:
+    name: ugctl and GitHub release
+    needs: [ci, notes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       # Create the GitHub release.
       contents: write
@@ -32,16 +100,89 @@ jobs:
         with:
           go-version: "1.27.5"
           cache: true
-      - name: Test
-        run: go test ./cmd/ugctl/...
+      # Outside the checkout, which GoReleaser wants clean.
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --clean
+          install-only: true
+      - name: Run GoReleaser
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTES: ${{ runner.temp }}/notes/release-notes.md
+        run: |
+          if [[ "$PUBLISH" != true ]]; then
+            goreleaser release --snapshot --clean
+            exit
+          fi
+          args=(release --clean)
+          [[ -s "$NOTES" ]] && args+=(--release-notes "$NOTES")
+          goreleaser "${args[@]}"
       - name: Attest build provenance
+        if: env.PUBLISH == 'true'
         uses: actions/attest-build-provenance@v4
         with:
           subject-checksums: dist/checksums.txt
+
+  image:
+    name: Container image
+    needs: [ci, notes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Push to ghcr.io.
+      packages: write
+      # Sign and store the build provenance attestation.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      # v1.2.3 is tagged 1.2.3, 1.2, 1 and latest; a prerelease such as
+      # v1.2.3-rc.1 only 1.2.3-rc.1. There is no "0" tag, as 0.x releases
+      # may break compatibility in any minor version.
+      - name: Image tags and labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}},value=${{ env.VERSION }},enable=${{ !startsWith(env.VERSION, 'v0.') }}
+      - name: Log in to the registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The build stages cross-compile, but the final stage runs a command
+      # (adding the user), which for arm64 needs emulation.
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            BUILD_VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Attest build provenance
+        if: env.PUBLISH == 'true'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true

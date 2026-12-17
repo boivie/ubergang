@@ -196,21 +196,51 @@ onto the main branch.
 
 ## Releasing
 
-Releases follow [Semantic Versioning](https://semver.org/). Pushing a tag
-such as `v1.2.0` runs `.github/workflows/release.yml`, which uses
-[GoReleaser](https://goreleaser.com) to build `ugctl` for Linux, macOS and
-Windows, and publishes the archives, a checksum file and release notes
-generated from the merged pull requests as a GitHub release. Each archive gets
-a signed build provenance attestation. Tags with a suffix, such as
-`v1.2.0-rc.1`, are marked as pre-releases.
+Releases follow [Semantic Versioning](https://semver.org/), and every
+notable change is recorded in [CHANGELOG.md](CHANGELOG.md), in the
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format: add an entry
+under `## [Unreleased]` in the pull request that makes the change.
 
-```bash
-git tag -a v1.2.0 -m "v1.2.0"
-git push origin v1.2.0
-```
+To release, say version 1.2.0:
 
-CI builds the same archives for every pull request, without publishing them,
-and uploads them as the `ugctl-snapshot` artifact. To build them locally:
+1. In a pull request, rename `## [Unreleased]` to `## [1.2.0] - YYYY-MM-DD`,
+   add a new, empty `## [Unreleased]` above it, and update the links at the
+   bottom of the file:
+
+   ```markdown
+   [Unreleased]: https://github.com/boivie/ubergang/compare/v1.2.0...HEAD
+   [1.2.0]: https://github.com/boivie/ubergang/compare/v1.1.0...v1.2.0
+   ```
+
+2. Once it is merged, tag the merge commit and push the tag:
+
+   ```bash
+   git tag -a v1.2.0 -m "v1.2.0"
+   git push origin v1.2.0
+   ```
+
+The tag runs `.github/workflows/release.yml`. It runs the CI checks, then:
+
+- builds `ugctl` for Linux, macOS and Windows with
+  [GoReleaser](https://goreleaser.com) and publishes the archives and a
+  checksum file as a GitHub release, whose notes are the version's section of
+  `CHANGELOG.md`, and
+- builds the server's container image for `amd64` and `arm64` and pushes it to
+  `ghcr.io/boivie/ubergang`, tagged `1.2.0`, `1.2`, `1` and `latest`.
+
+Both get signed build provenance attestations. The release fails, before
+publishing anything, if `CHANGELOG.md` has no section for the version.
+
+Tags with a suffix, such as `v1.2.0-rc.1`, are pre-releases: the GitHub
+release is marked as one, the image is only tagged `1.2.0-rc.1`, and without
+a changelog section the notes are generated from the merged pull requests.
+0.x releases get no major-version image tag.
+
+To test the workflow without publishing, run it by hand from the Actions tab
+(Release → Run workflow) with a version: it checks and builds everything but
+creates no release and pushes nothing. CI also builds the `ugctl` archives for
+every pull request and uploads them as the `ugctl-snapshot` artifact. To build
+them locally:
 
 ```bash
 goreleaser release --snapshot --clean

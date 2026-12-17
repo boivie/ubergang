@@ -1,7 +1,8 @@
 # Ubergang
 
 [![License](https://img.shields.io/github/license/boivie/ubergang?style=for-the-badge)](LICENSE)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker)](https://hub.docker.com/repository/docker/boivie/ubergang/tags)
+[![Release](https://img.shields.io/github/v/release/boivie/ubergang?style=for-the-badge)](https://github.com/boivie/ubergang/releases)
+[![Container image](https://img.shields.io/badge/ghcr.io-boivie%2Fubergang-2496ED?style=for-the-badge&logo=docker)](https://github.com/boivie/ubergang/pkgs/container/ubergang)
 
 Ubergang is a self-hosted, identity-aware proxy that secures your internal
 services.
@@ -41,11 +42,16 @@ with an embedded database and zero external dependencies.
 #### Using Docker (Preferred)
 
 The easiest way to run Ubergang. Images are available for both `amd64` and
-`arm64`.
+`arm64` from the GitHub Container Registry.
 
 ```bash
-docker run -p 8443:8443 -p 8080:8080 boivie/ubergang:latest
+docker run -p 8443:8443 -p 8080:8080 ghcr.io/boivie/ubergang:latest
 ```
+
+Each release is tagged with its full version (`1.2.3`), its minor version
+(`1.2`) and, from 1.0, its major version (`1`); `latest` is the newest final
+release. Pin a version in production and see [CHANGELOG.md](CHANGELOG.md)
+before upgrading.
 
 #### From Source
 

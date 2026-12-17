@@ -23,11 +23,20 @@ var flgConfigure = flag.Bool("configure", false, "Configure server")
 var flgAccount = flag.Bool("account", false, "Create account")
 var flgTestMode = flag.Bool("test-mode", false, "Test Mode (Only used in integration tests)")
 
+var flgVersion = flag.Bool("version", false, "Print the version and exit")
+
+// Set by the release build, see Dockerfile.
+var version = "dev"
+
 const ADMIN_HOST = "localhost:10443"
 
 func main() {
 	flag.Parse()
-	fmt.Printf("Starting server, flags: %v, test_mode=%v, db=%s\n", os.Args, *flgTestMode, *flgDb)
+	if *flgVersion {
+		fmt.Println(version)
+		return
+	}
+	fmt.Printf("Starting Ubergang %s, flags: %v, test_mode=%v, db=%s\n", version, os.Args, *flgTestMode, *flgDb)
 	log := uglog.NewLogger(uglog.Fields{})
 
 	log.Infof("Using database at %s", *flgDb)
