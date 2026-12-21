@@ -3,7 +3,7 @@ module boivie/ubergang
 go 1.27.5
 
 require (
-	cel.dev/cel-go v0.33.4
+	cel.dev/cel-go v0.33.5
 	github.com/caddyserver/certmagic v0.25.6
 	github.com/charmbracelet/huh v1.0.1
 	github.com/descope/virtualwebauthn v1.0.5
@@ -25,7 +25,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/urfave/negroni v1.0.0
 	go.etcd.io/bbolt v1.5.1
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/term v0.49.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
@@ -105,7 +105,7 @@ require (
 	go.uber.org/zap/exp v0.3.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/exp v0.0.0-20240823005443-9b4947da3948 // indirect
-	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
